@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كاميرا GPS</title>
+<style>
+body{font-family:sans-serif;margin:0;padding:16px;background:#111;color:#fff;text-align:center}
+input,label,a,button{display:block;box-sizing:border-box;width:100%;margin:10px 0;padding:14px;border-radius:10px;border:0;font-size:17px}
+label,a{background:#1a73e8;color:#fff;text-decoration:none;cursor:pointer}
+canvas{max-width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h2>كاميرا GPS</h2>
+<input id="note" placeholder="اسم الورش أو الزبون (اختياري)">
+<label>📷 التقاط صورة<input id="photo" type="file" accept="image/*" capture="environment" hidden></label>
+<p id="status"></p>
+<canvas id="c"></canvas>
+<a id="save" hidden>⬇️ حفظ الصورة</a>
+<script>
+const $ = id => document.getElementById(id);
+function locate(){
+  return new Promise(res => {
+    if(!navigator.geolocation) return res("الموقع غير متوفر");
+    navigator.geolocation.getCurrentPosition(
+      p => res("GPS: " + p.coords.latitude.toFixed(6) + ", " + p.coords.longitude.toFixed(6) + " (±" + Math.round(p.coords.accuracy) + "m)"),
+      () => res("الموقع غير متوفر"),
+      {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+  });
+}
+$("photo").onchange = async e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const when = new Date().toLocaleString("fr-FR");
+  $("save").hidden = true;
+  $("status").textContent = "جاري تحديد الموقع...";
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch { $("status").textContent = "تعذر فتح الصورة"; return; }
+  const where = await locate();
+  const c = $("c"), x = c.getContext("2d");
+  const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+  c.width = img.width * k; c.height = img.height * k;
+  x.drawImage(img, 0, 0, c.width, c.height);
+  const lines = [$("note").value.trim(), when, where].filter(Boolean);
+  const s = Math.round(Math.min(c.width, c.height) / 28), h = s * 1.5;
+  x.fillStyle = "rgba(0,0,0,.6)";
+  x.fillRect(0, c.height - h * lines.length - s, c.width, h * lines.length + s);
+  x.fillStyle = "#fff"; x.font = s + "px sans-serif"; x.textAlign = "left";
+  lines.forEach((t, i) => x.fillText(t, s, c.height - h * (lines.length - 1 - i) - s, c.width - 2 * s));
+  $("save").href = c.toDataURL("image/jpeg", 0.9);
+  $("save").download = "photo_gps_" + Date.now() + ".jpg";
+  $("save").hidden = false;
+  $("status").textContent = "الصورة جاهزة";
+  e.target.value = "";
+};
+</script>
+</body>
+</html>
